@@ -31,9 +31,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
-from sklearn import metrics
-from sklearn.metrics import roc_auc_score
-from pygod.metric import eval_average_precision
+from sklearn.metrics import auc as curve_auc, precision_recall_curve, roc_auc_score
 
 from arldm.config import (
     ANOMALY_THRESHOLD, HIDDEN_SIZE, MAT_DATASETS, STR_CON_DATASETS,
@@ -255,12 +253,12 @@ def run_inference(args: argparse.Namespace) -> None:
 
     score = cost.detach().cpu().numpy()
     auc = roc_auc_score(label, score)
-    ap = eval_average_precision(label, score)
-    fpr, tpr, _ = metrics.roc_curve(label, score)
+    precision, recall, _ = precision_recall_curve(label, score)
+    auprc = curve_auc(recall, precision)
 
     logger.info(
-        "Results — best_step: %d | AUC: %.4f | AP: %.4f",
-        best_step, auc, ap,
+        "Results — best_step: %d | AUC: %.4f | AUPRC: %.4f",
+        best_step, auc, auprc,
     )
 
     # Optional sub-label evaluation for injection datasets
@@ -283,7 +281,7 @@ def run_inference(args: argparse.Namespace) -> None:
         f"beta:{args.beta},"
         f"best_step:{best_step},"
         f"AUC:{auc:.4f},"
-        f"AP:{ap:.4f}\n"
+        f"AUPRC:{auprc:.4f}\n"
     )
     with open(args.output_file, "a") as f:
         f.write(result_line)
