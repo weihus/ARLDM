@@ -33,13 +33,13 @@ The pipeline runs in three sequential phases.
 
 ```
 Phase 1                 Phase 2                      Phase 3
-─────────────────────   ──────────────────────────   ────────────────────────
-Train GraphPair (GAE    Train GraphAE on recon-       Load both models.
-with PairNorm).         struction loss, then train    Run forward + reverse
-Saves Graph_pair.pt.    MLPDiffusion on the GAE       diffusion simultaneously.
-                        latent space.                 Score nodes by cosine
-                        Saves Graph_ae.pt             divergence + recon loss.
-                        and diffusion.pt.
+─────────────────────   ──────────────────────────   ───────────────────────────
+Train GraphPair (GAE    Train GraphAE on recon-      Load both models.
+with PairNorm).         struction loss, then train   Run forward + reverse
+Saves Graph_pair.pt.    MLPDiffusion on the GAE      diffusion simultaneously.
+                        latent space.                Use cosine divergence for
+                        Saves Graph_ae.pt            fusion timing & weights.
+                        and diffusion.pt.            Score nodes by recon error.
 ```
 
 ### Phase 1 — PairNorm Graph Autoencoder (`train_gae_pn.py`)
@@ -209,17 +209,23 @@ cat results.txt
 
 ## Supported Datasets & Default Hyper-parameters
 
-The table below summarises the per-dataset defaults stored in `arldm/config.py`.
+The table below summarises the per-dataset defaults stored in `arldm/config.py`,
+together with the fusion thresholds reported in the paper.
 
-| Dataset | Dropout (PN) | LR (PN) | Dropout (DM) | LR (DM) | Threshold |
-|---|---|---|---|---|---|
-| `inj_cora` | 0.8 | 1e-3 | 0.6 | 1e-5 | 0.56 |
-| `inj_amazon` | 0.6 | 1e-4 | 0.8 | 1e-6 | 0.56 |
-| `reddit` | 0.5 | 1e-3 | 0.2 | 1e-6 | 0.52 |
-| `books` | 0.8 | 1e-3 | 0.8 | 1e-4 | 0.50 |
-| `citeseer` | 0.3 | 1e-3 | 0.2 | 1e-5 | 0.36 |
-| `ACM` | 0.4 | 1e-4 | 0.6 | 1e-3 | 0.35 |
-| `Flickr` | 0.1 | 1e-5 | 0.2 | 1e-3 | 0.42 |
+| Dataset | Dropout (PN) | LR (PN) | Dropout (DM) | LR (DM) | Threshold (Code) | Threshold (Paper) |
+|---|---|---|---|---|---|---|
+| `inj_cora` | 0.8 | 1e-3 | 0.6 | 1e-5 | 0.56 | 0.48 |
+| `inj_amazon` | 0.6 | 1e-4 | 0.8 | 1e-6 | 0.56 | 0.42 |
+| `reddit` | 0.5 | 1e-3 | 0.2 | 1e-6 | 0.52 | 0.56 |
+| `books` | 0.8 | 1e-3 | 0.8 | 1e-4 | 0.50 | — |
+| `citeseer` | 0.3 | 1e-3 | 0.2 | 1e-5 | 0.36 | 0.38 |
+| `ACM` | 0.4 | 1e-4 | 0.6 | 1e-3 | 0.35 | 0.38 |
+| `Flickr` | 0.1 | 1e-5 | 0.2 | 1e-3 | 0.42 | 0.42 |
+
+> **Note:** The default fusion thresholds in `arldm/config.py`
+> (`ANOMALY_THRESHOLD`) differ from the values reported in the paper for
+> `inj_cora`, `inj_amazon`, `reddit`, `citeseer`, and `ACM`. To run with the
+> paper thresholds, update `ANOMALY_THRESHOLD` in `arldm/config.py`.
 
 ---
 
@@ -242,7 +248,9 @@ Latent Z  ──► MLPDiffusion  (Phase 2b)
 Inference
   forward x_t = √ᾱ_t Z + √(1−ᾱ_t) ε
   reverse x_{t-1} = denoise(x_t, t)
-  anomaly score = cosine_divergence(forward_x0, reverse_x0)
+  fusion timing & weights ◄── cosine_divergence(forward_x0, reverse_x0)
+  fused latent ──► denoise to t=0 ──► GraphPair decode (Â, X̂)
+  anomaly score = β·‖X̂−X‖₂ + (1−β)·‖Â−A‖₂   (reconstruction error)
 ```
 
 ---
