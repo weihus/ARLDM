@@ -71,7 +71,7 @@ noise-prediction loss.
    ```
 
 4. Continue denoising the fused embedding, then decode with `GraphPair`.
-5. Report AUC and AP based on the per-node reconstruction error.
+5. Report AUC and AUPRC based on the per-node reconstruction error.
 
 ---
 
@@ -202,7 +202,7 @@ python infer.py --dataset inj_cora --seed 42 --beta 0.8 \
     --checkpoint-dir ckpt/ --output-file results.txt
 
 cat results.txt
-# dataset:inj_cora,beta:0.8,best_step:...,AUC:0.xxxx,AP:0.xxxx
+# dataset:inj_cora,beta:0.8,best_step:...,AUC:0.xxxx,AUPRC:0.xxxx
 ```
 
 ---
